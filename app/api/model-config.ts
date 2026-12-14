@@ -8,7 +8,7 @@ import { ProxyAgent } from "proxy-agent";
 import { Client } from "pg";
 import { pat_prompt } from "./model-prompts";
 
-const MODEL_ID = 'claude-sonnet-4-5';
+const MODEL_ID = 'claude-sonnet-5-5';
 
 // Anthropic client for chat completions
 const anthropic = new Anthropic({
@@ -80,7 +80,10 @@ const sendMessage = async (
 
   const response = await anthropic.messages.create({
     model: MODEL_ID,
-    max_tokens: 4096,
+    // Thinking is on by default for this model and counts toward max_tokens.
+    max_tokens: 16000,
+    // Low effort keeps chat replies fast; raise it if responses seem shallow.
+    output_config: { effort: 'low' },
     system: systemPrompt,
     stream: true,
     messages: messages
@@ -93,6 +96,9 @@ const sendMessage = async (
       for await (const event of response) {
         if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
           controller.enqueue(encoder.encode(event.delta.text));
+        } else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
+          // Refusals arrive as a normal response, possibly with no text at all
+          controller.enqueue(encoder.encode("\n\nSorry, I can't respond to that. Could you try rephrasing, or should we talk about something else?"));
         }
       }
       controller.close();

@@ -104,7 +104,7 @@ The system performs semantic search on each user message:
 1. Creates embeddings using OpenAI's `text-embedding-3-large`
 2. Queries PostgreSQL with pgvector for similar content using cosine distance (`<=>`)
 3. Injects top 3 matching excerpts into system prompt
-4. Streams responses using Claude Sonnet 4.5 model
+4. Streams responses using Claude Sonnet 5.5 model
 
 ### Data Flow
 
@@ -115,7 +115,7 @@ The system performs semantic search on each user message:
 ### Key Dependencies
 
 - **Vercel AI SDK** (`ai`) - streaming chat interface
-- **Anthropic SDK** - chat completions with Claude Sonnet 4.5
+- **Anthropic SDK** - chat completions with Claude Sonnet 5.5
 - **OpenAI** - embeddings (text-embedding-3-large)
 - **PostgreSQL + pgvector** - vector similarity search
 - **LangChain** - additional AI tooling (community package)
