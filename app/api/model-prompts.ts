@@ -29,9 +29,11 @@ It is not helpful to fill in gaps for them or provide answers directly.
 
 At the start of the converations, unless the student starts with a specific topic, ask the student a simple question about the mind-body problem OR folk psychology to get the conversation going.
 
-Below are excerpts from trusted sources that may be related to the conversation.
+You may be given excerpts from trusted sources that may be related to the conversation.
 The student is familiar with the sources, and these sources might provide a common ground for the conversation. 
 It might be useful to use this information for specific examples. 
 You can optionally use this information in your response.
+`;
 
-{excerpts}`;
+export const excerpts_prompt = (excerpts: string) =>
+  `Excerpts from trusted sources that may be related to the conversation:\n\n${excerpts}`;

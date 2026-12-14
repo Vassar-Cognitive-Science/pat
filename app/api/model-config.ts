@@ -6,7 +6,7 @@ import OpenAI from 'openai';
 type MessageParam = Anthropic.MessageParam;
 import { ProxyAgent } from "proxy-agent";
 import { Client } from "pg";
-import { pat_prompt } from "./model-prompts";
+import { excerpts_prompt, pat_prompt } from "./model-prompts";
 
 const MODEL_ID = 'claude-sonnet-5-5';
 
@@ -73,10 +73,25 @@ const sendMessage = async (
     return `--- Excerpt ${index + 1} ${sourceInfo} ${sectionInfo} ${similarityInfo} ---\n${row.content}`;
   }).join('\n\n');
 
-  // Step 3: Create Pat's system message with excerpts
-  const systemPrompt = pat_prompt.replace('{excerpts}', excerpts);
+  console.log('Retrieved excerpts:', excerpts || '(none)');
 
-  console.log('Pat system message:', systemPrompt);
+  // Step 3: Build the request so the prompt cache can be reused across turns.
+  // Caching is a prefix match, so the system prompt must stay identical on every
+  // request, and the excerpts (which change each turn) go after the cache breakpoint.
+  const requestMessages: MessageParam[] = [
+    ...messages.slice(0, -1),
+    {
+      role: 'user',
+      content: [{
+        type: 'text',
+        text: lastMessageContent,
+        cache_control: { type: 'ephemeral' }
+      }]
+    }
+  ];
+  if (excerpts) {
+    requestMessages.push({ role: 'system', content: excerpts_prompt(excerpts) });
+  }
 
   const response = await anthropic.messages.create({
     model: MODEL_ID,
@@ -84,9 +99,9 @@ const sendMessage = async (
     max_tokens: 16000,
     // Low effort keeps chat replies fast; raise it if responses seem shallow.
     output_config: { effort: 'low' },
-    system: systemPrompt,
+    system: pat_prompt,
     stream: true,
-    messages: messages
+    messages: requestMessages
   });
 
   // Create a ReadableStream from the Anthropic stream
@@ -94,7 +109,10 @@ const sendMessage = async (
     async start(controller) {
       const encoder = new TextEncoder();
       for await (const event of response) {
-        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+        if (event.type === 'message_start') {
+          const { input_tokens, cache_read_input_tokens, cache_creation_input_tokens } = event.message.usage;
+          console.log('Token usage:', { input_tokens, cache_read_input_tokens, cache_creation_input_tokens });
+        } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
           controller.enqueue(encoder.encode(event.delta.text));
         } else if (event.type === 'message_delta' && event.delta.stop_reason === 'refusal') {
           // Refusals arrive as a normal response, possibly with no text at all
